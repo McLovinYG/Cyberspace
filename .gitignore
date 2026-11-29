@@ -9,5 +9,6 @@ bin/
 .metadata/
 *.log
 
-# Notas personales de estudio
+# Notas personales de estudio y paquete ZIP generado para entrega
 NOTAS_CURSO_Y_CUMPLIMIENTO.md
+CyberSpace2D_Entrega_YohaanChavez.zip

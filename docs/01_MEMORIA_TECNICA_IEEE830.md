@@ -1,8 +1,13 @@
 # Memoria Técnica del Proyecto: CyberSpace 2D: Rogue Engine
 
+**Alumno:** Yohaan Chavez Astochado  
+**Ciclo y Módulo:** 1º DAM — Programación (Código `0485`)  
+**Profesor:** Juan Francisco Espinosa Fernández  
+**Curso:** 2026–2027  
 **Paquete principal:** `com.cursojava.juego`  
 **Lenguaje:** Java (JDK estándar, AWT / Swing, `java.io`, `java.util`)  
-**Archivo ejecutable:** `CyberSpace2D.jar` (`com.cursojava.juego.CyberSpace2DGame`)
+**Archivo ejecutable:** `CyberSpace2D.jar` (`com.cursojava.juego.CyberSpace2DGame`)  
+**Repositorio GitHub:** https://github.com/McLovinYG/Cyberspace
 
 ---
 
