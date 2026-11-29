@@ -584,7 +584,28 @@ classDiagram
     Exception <|-- PuntuacionInvalidaException
 ```
 
-### 3.4. Resumen por clase
+### 3.4. Diagrama de secuencia (evolución de un ciclo de combate y guardado)
+
+```mermaid
+sequenceDiagram
+    participant EDT as Teclado / Ratón (EDT)
+    participant Loop as CyberSpace2DGame (GameLoopThread)
+    participant Jug as Player
+    participant Enem as Enemy (BossEnemy)
+    participant Pers as GestorPersistencia
+
+    EDT->>Loop: keyPressed(ESPACIO) -> disparandoEspacio = true
+    Loop->>Jug: update(800, 600) y disparar(listaBalasJugador)
+    Loop->>Enem: mover(jugador) y disparar(listaBalasEnemigas, jugador)
+    Loop->>Loop: comprobarColisiones() (AABB intersects)
+    Loop->>Enem: recibirDanio(25)
+    Enem-->>Loop: estaMuerto() == true
+    Loop->>Loop: destruirEnemigo() -> activarVictoria() (+10,000 pts)
+    Loop->>Pers: registrarPuntuacion(listaRecords, nombre, puntuacion)
+    Pers-->>Loop: ordena Top 5 y serializa en highscores.dat
+```
+
+### 3.5. Resumen por clase
 
 | Clase | Entradas principales | Salidas principales | Responsabilidad exacta |
 |---|---|---|---|
@@ -602,3 +623,15 @@ classDiagram
 | `GestorPersistencia` | `Vector<HighScoreRecord>`, `nombre`, `puntuacion` y archivo `highscores.dat` | `Vector<HighScoreRecord>` ordenado (máx. 5), booleano `calificadoEnTop` y archivo binario en disco | Centralizar la carga, validación de rango, ordenación, recorte al Top 5 y serialización binaria. |
 | `PersistenciaException` | Mensaje de error y causa (`Throwable`) opcional | Excepción verificada propagada al motor | Señalar fallos de lectura, escritura o formato inválido en `highscores.dat`. |
 | `PuntuacionInvalidaException` | Mensaje de error y causa (`Throwable`) opcional | Excepción verificada propagada al motor | Señalar puntuaciones fuera del rango permitido (`< 0` o `> 9,999,999`). |
+
+---
+
+## 4. Documentación del código fuente
+
+Todos los archivos de `src/com/cursojava/juego/` están comentados con **Javadoc** sobrio orientado a explicar el *por qué* de las decisiones técnicas (no comentarios redundantes):
+
+- **Cabeceras de clase:** Describen la responsabilidad exacta de cada una de las 14 clases y su papel dentro de la arquitectura.
+- **Concurrencia y bucle principal (`CyberSpace2DGame.java`):** Documenta el uso de `volatile` entre el EDT y `GameLoopThread`, la razón de los recorridos inversos en `comprobarColisiones()`, los bucles indexados en `renderJuego()` y el hilo auxiliar de `guardarRecordSiCalifica()`.
+- **Mecánicas y límites (`Player.java`, `Enemy.java`, `DroneEnemy.java`, `InterceptorEnemy.java`, `BossEnemy.java`):** Explica el margen superior del HUD (`y > 45`), el desgaste del escudo (120 ticks) e invulnerabilidad (15/35 ticks), el descenso mínimo de `DroneEnemy`, las 3 fases del jefe y el aislamiento de transformaciones en `Graphics2D.create()`.
+- **Entidades, efectos y persistencia (`Bullet.java`, `PowerUp.java`, `Particle.java`, `FloatingText.java`, `HighScoreRecord.java`, `GestorPersistencia.java`, `PersistenciaException.java`, `PuntuacionInvalidaException.java`):** Documenta las dimensiones de hitbox, la restauración de `AlphaComposite`, el orden descendente de `compareTo()` y las condiciones de lanzamiento de las excepciones verificadas (`@throws`).
+

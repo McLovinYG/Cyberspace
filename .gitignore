@@ -8,3 +8,6 @@ bin/
 # Archivos de IDE
 .metadata/
 *.log
+
+# Notas personales de estudio
+NOTAS_CURSO_Y_CUMPLIMIENTO.md
