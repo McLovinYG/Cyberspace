@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+
+# Compilación Java
+bin/
+*.class
+
+# Archivos de IDE
+.metadata/
+*.log
