@@ -39,13 +39,13 @@ public class BossEnemy extends Enemy {
         double porcentajeSalud = (double) salud / saludMax;
         if (porcentajeSalud > 0.65) {
             faseActual = 1;
-            velocidad = 1.4;
+            velocidad = 1.4 * multVelocidad;
         } else if (porcentajeSalud > 0.30) {
             faseActual = 2;
-            velocidad = 2.0;
+            velocidad = 2.0 * multVelocidad;
         } else {
             faseActual = 3; // Modo Frenesí / Overdrive
-            velocidad = 2.6;
+            velocidad = 2.6 * multVelocidad;
         }
 
         // Descenso inicial hasta colocarse en la posición superior
@@ -70,40 +70,49 @@ public class BossEnemy extends Enemy {
     public void disparar(Vector<Bullet> listaBalasEnemigas, Player jugador) {
         double centroX = x + ancho / 2.0;
         double centroY = y + alto - 10;
+        // Proyectiles adicionales en dificultades superiores (Difícil: +1, Pesadilla: +2)
+        int extraBalas = (multCadencia < 0.70) ? 2 : (multCadencia < 0.90 ? 1 : 0);
 
         switch (faseActual) {
             case 1:
-                // Fase 1: Ráfaga dirigida de 3 proyectiles cada 45 frames
-                if (tickAtaque % 45 == 0) {
-                    dispararHaciaJugador(listaBalasEnemigas, jugador, centroX, centroY, 3, 0.25, 
+                // Fase 1: Ráfaga dirigida (3/4/5 proyectiles) con cadencia escalada por dificultad
+                int intervaloF1 = Math.max(22, (int) Math.round(45 * multCadencia));
+                if (tickAtaque % intervaloF1 == 0) {
+                    dispararHaciaJugador(listaBalasEnemigas, jugador, centroX, centroY, 3 + extraBalas, 0.25,
                             new Color(255, 100, 50));
                 }
                 break;
 
             case 2:
-                // Fase 2: Ráfaga dirigida cada 35 ticks + Anillo circular de 10 balas cada 80 ticks
-                if (tickAtaque % 35 == 0) {
-                    dispararHaciaJugador(listaBalasEnemigas, jugador, centroX, centroY, 3, 0.3, 
+                // Fase 2: Ráfaga dirigida + Anillo circular omnidireccional escalado por dificultad
+                int intervaloF2Rafaga = Math.max(18, (int) Math.round(35 * multCadencia));
+                int intervaloF2Anillo = Math.max(45, (int) Math.round(80 * multCadencia));
+                if (tickAtaque % intervaloF2Rafaga == 0) {
+                    dispararHaciaJugador(listaBalasEnemigas, jugador, centroX, centroY, 3 + extraBalas, 0.3,
                             new Color(255, 180, 0));
                 }
-                if (tickAtaque % 80 == 0) {
-                    dispararAnilloCircular(listaBalasEnemigas, centroX, centroY, 10, 3.5, 
-                            new Color(255, 60, 180));
+                if (tickAtaque % intervaloF2Anillo == 0) {
+                    dispararAnilloCircular(listaBalasEnemigas, centroX, centroY, 10 + extraBalas * 3,
+                            3.5 * multVelocidad, new Color(255, 60, 180));
                 }
                 break;
 
             case 3:
-                // Fase 3 (Overdrive): Ráfaga circular cada 60 frames + Tormenta espiral continua
-                if (tickAtaque % 6 == 0) {
+                // Fase 3 (Overdrive): Tormenta espiral continua + Anillo circular denso
+                int intervaloF3Espiral = Math.max(3, (int) Math.round(6 * multCadencia));
+                int intervaloF3Anillo = Math.max(35, (int) Math.round(60 * multCadencia));
+                if (tickAtaque % intervaloF3Espiral == 0) {
                     anguloEspiral += 0.35;
-                    double vx = Math.cos(anguloEspiral) * 4.0;
-                    double vy = Math.sin(anguloEspiral) * 4.0;
-                    listaBalasEnemigas.add(new Bullet(centroX, centroY, vx, vy, true, 16, 
+                    double velEspiral = 4.0 * multVelocidad;
+                    double vx = Math.cos(anguloEspiral) * velEspiral;
+                    double vy = Math.sin(anguloEspiral) * velEspiral;
+                    int danioEspiral = Math.max(1, (int) Math.round(16 * multDanio));
+                    listaBalasEnemigas.add(new Bullet(centroX, centroY, vx, vy, true, danioEspiral,
                             new Color(255, 30, 30)));
                 }
-                if (tickAtaque % 60 == 0) {
-                    dispararAnilloCircular(listaBalasEnemigas, centroX, centroY, 12, 4.0, 
-                            new Color(255, 230, 0));
+                if (tickAtaque % intervaloF3Anillo == 0) {
+                    dispararAnilloCircular(listaBalasEnemigas, centroX, centroY, 12 + extraBalas * 4,
+                            4.0 * multVelocidad, new Color(255, 230, 0));
                 }
                 break;
         }
@@ -121,24 +130,26 @@ public class BossEnemy extends Enemy {
         double py = (jugador != null && jugador.salud > 0) ? (jugador.y + jugador.alto / 2.0) : (cy + 200);
 
         double baseAngulo = Math.atan2(py - cy, px - cx);
-        double vel = 4.5;
+        double vel = 4.5 * multVelocidad;
+        int danio = Math.max(1, (int) Math.round(18 * multDanio));
 
         for (int i = 0; i < cantidad; i++) {
             double angulo = baseAngulo + (i - (cantidad - 1) / 2.0) * dispersion;
             double vx = Math.cos(angulo) * vel;
             double vy = Math.sin(angulo) * vel;
-            listaBalas.add(new Bullet(cx, cy, vx, vy, true, 18, color));
+            listaBalas.add(new Bullet(cx, cy, vx, vy, true, danio, color));
         }
     }
 
     private void dispararAnilloCircular(Vector<Bullet> listaBalas, double cx, double cy, 
                                        int balas, double vel, Color color) {
         double paso = (2 * Math.PI) / balas;
+        int danio = Math.max(1, (int) Math.round(14 * multDanio));
         for (int i = 0; i < balas; i++) {
             double ang = i * paso;
             double vx = Math.cos(ang) * vel;
             double vy = Math.sin(ang) * vel;
-            listaBalas.add(new Bullet(cx, cy, vx, vy, true, 14, color));
+            listaBalas.add(new Bullet(cx, cy, vx, vy, true, danio, color));
         }
     }
 

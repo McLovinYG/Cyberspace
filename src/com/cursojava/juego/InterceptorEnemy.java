@@ -24,6 +24,12 @@ public class InterceptorEnemy extends Enemy {
     }
 
     @Override
+    protected void onDificultadAplicada() {
+        this.cooldownDisparo = Math.max(30, (int) Math.round(75 * multCadencia));
+        this.temporizadorDisparo = Math.min(this.temporizadorDisparo, this.cooldownDisparo);
+    }
+
+    @Override
     public void mover(Player jugador) {
         // Desciende hasta zona de combate (y ~ 60 - 200) y luego patrulla horizontalmente
         if (y < 90) {
@@ -61,16 +67,19 @@ public class InterceptorEnemy extends Enemy {
                 double dy = (jugador.y + jugador.alto / 2.0) - (y + alto);
                 double dist = Math.hypot(dx, dy);
 
-                double velBala = 4.2;
+                double velBala = 4.2 * multVelocidad;
+                int danioBala = Math.max(1, (int) Math.round(12 * multDanio));
                 double vx = (dist > 0) ? (dx / dist) * velBala : 0;
                 double vy = (dist > 0) ? (dy / dist) * velBala : velBala;
 
-                listaBalasEnemigas.add(new Bullet(balaX1, balaY, vx, vy, true, 12, new Color(255, 80, 200)));
-                listaBalasEnemigas.add(new Bullet(balaX2, balaY, vx, vy, true, 12, new Color(255, 80, 200)));
+                listaBalasEnemigas.add(new Bullet(balaX1, balaY, vx, vy, true, danioBala, new Color(255, 80, 200)));
+                listaBalasEnemigas.add(new Bullet(balaX2, balaY, vx, vy, true, danioBala, new Color(255, 80, 200)));
             } else {
                 // Disparo directo hacia abajo
-                listaBalasEnemigas.add(new Bullet(balaX1, balaY, 0, 4.0, true));
-                listaBalasEnemigas.add(new Bullet(balaX2, balaY, 0, 4.0, true));
+                double velRecta = 4.0 * multVelocidad;
+                int danioBala = Math.max(1, (int) Math.round(12 * multDanio));
+                listaBalasEnemigas.add(new Bullet(balaX1, balaY, 0, velRecta, true, danioBala, new Color(255, 80, 200)));
+                listaBalasEnemigas.add(new Bullet(balaX2, balaY, 0, velRecta, true, danioBala, new Color(255, 80, 200)));
             }
         }
     }

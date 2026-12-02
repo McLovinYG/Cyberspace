@@ -15,6 +15,9 @@ public abstract class Enemy {
     protected double velocidad;
     protected int salud, saludMax;
     protected int puntosOtorgados;
+    protected double multVelocidad = 1.0;
+    protected double multDanio = 1.0;
+    protected double multCadencia = 1.0;
 
     public Enemy(double x, double y, int ancho, int alto, double vel, int salud, int puntos) {
         this.x = x;
@@ -25,6 +28,27 @@ public abstract class Enemy {
         this.salud = salud;
         this.saludMax = salud;
         this.puntosOtorgados = puntos;
+    }
+
+    /**
+     * Escala los atributos base del enemigo según la dificultad seleccionada en el menú.
+     * Las subclases pueden sobrescribir {@link #onDificultadAplicada()} para ajustar sus cadencias o fases.
+     */
+    public void aplicarDificultad(double multSalud, double multVelocidad, double multDanio,
+                                  double multCadencia, double multPuntos) {
+        this.multVelocidad = multVelocidad;
+        this.multDanio = multDanio;
+        this.multCadencia = multCadencia;
+        this.saludMax = Math.max(1, (int) Math.round(this.saludMax * multSalud));
+        this.salud = this.saludMax;
+        this.velocidad = this.velocidad * multVelocidad;
+        this.puntosOtorgados = Math.max(1, (int) Math.round(this.puntosOtorgados * multPuntos));
+        onDificultadAplicada();
+    }
+
+    /** Gancho opcional para que subclases ajusten temporizadores internos tras escalar dificultad. */
+    protected void onDificultadAplicada() {
+        // Sin ajustes adicionales por defecto
     }
 
     /**

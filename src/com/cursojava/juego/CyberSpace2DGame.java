@@ -34,6 +34,35 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
     public enum GameState { MENU, PLAYING, PAUSED, GAME_OVER, VICTORY, HIGH_SCORES }
     private GameState estadoActual = GameState.MENU;
 
+    /** Niveles de dificultad seleccionables desde el menú antes de iniciar la partida. */
+    public enum Difficulty {
+        NORMAL("NORMAL", 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, new Color(0, 230, 140)),
+        DIFICIL("DIFÍCIL", 1.45, 1.25, 1.30, 1.20, 0.78, 1.35, new Color(255, 175, 0)),
+        PESADILLA("PESADILLA", 2.0, 1.50, 1.60, 1.40, 0.60, 1.80, new Color(255, 45, 75));
+
+        public final String etiqueta;
+        public final double multSalud;
+        public final double multVelocidad;
+        public final double multDanio;
+        public final double multCantidad;
+        public final double multCadencia;
+        public final double multPuntos;
+        public final Color color;
+
+        Difficulty(String etiqueta, double multSalud, double multVelocidad, double multDanio,
+                   double multCantidad, double multCadencia, double multPuntos, Color color) {
+            this.etiqueta = etiqueta;
+            this.multSalud = multSalud;
+            this.multVelocidad = multVelocidad;
+            this.multDanio = multDanio;
+            this.multCantidad = multCantidad;
+            this.multCadencia = multCadencia;
+            this.multPuntos = multPuntos;
+            this.color = color;
+        }
+    }
+    private Difficulty dificultadActual = Difficulty.NORMAL;
+
     // VARIABLES DE CONTROL DE PARTIDA
     private int puntuacion = 0;
     private int oleadaActual = 1;
@@ -110,6 +139,18 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
                         iniciarNuevaPartida();
                     } else if (key == KeyEvent.VK_H) {
                         estadoActual = GameState.HIGH_SCORES;
+                    } else if (key == KeyEvent.VK_1) {
+                        dificultadActual = Difficulty.NORMAL;
+                    } else if (key == KeyEvent.VK_2) {
+                        dificultadActual = Difficulty.DIFICIL;
+                    } else if (key == KeyEvent.VK_3) {
+                        dificultadActual = Difficulty.PESADILLA;
+                    } else if (key == KeyEvent.VK_LEFT || key == KeyEvent.VK_A) {
+                        Difficulty[] vals = Difficulty.values();
+                        dificultadActual = vals[(dificultadActual.ordinal() + vals.length - 1) % vals.length];
+                    } else if (key == KeyEvent.VK_RIGHT || key == KeyEvent.VK_D) {
+                        Difficulty[] vals = Difficulty.values();
+                        dificultadActual = vals[(dificultadActual.ordinal() + 1) % vals.length];
                     }
                 } else if (estadoActual == GameState.PLAYING) {
                     if (jugador != null) {
@@ -163,6 +204,22 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
             @Override
             public void mousePressed(MouseEvent e) {
                 if (estadoActual == GameState.MENU) {
+                    int mx = e.getX();
+                    int my = e.getY();
+                    // Detectar clic sobre los 3 botones del selector de dificultad en el menú
+                    if (my >= ALTO / 2 + 12 && my <= ALTO / 2 + 44) {
+                        int baseX = ANCHO / 2 - 190;
+                        if (mx >= baseX && mx <= baseX + 120) {
+                            dificultadActual = Difficulty.NORMAL;
+                            return;
+                        } else if (mx >= baseX + 130 && mx <= baseX + 250) {
+                            dificultadActual = Difficulty.DIFICIL;
+                            return;
+                        } else if (mx >= baseX + 260 && mx <= baseX + 380) {
+                            dificultadActual = Difficulty.PESADILLA;
+                            return;
+                        }
+                    }
                     iniciarNuevaPartida();
                 } else if (estadoActual == GameState.PLAYING && jugador != null) {
                     disparandoEspacio = true;
@@ -302,14 +359,22 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
             // Oleada 10: ¡El Jefe Final!
             enemigosRestantesOleada = 0;
             BossEnemy boss = new BossEnemy(ANCHO / 2.0 - 55, -130);
+            boss.aplicarDificultad(
+                    dificultadActual.multSalud,
+                    dificultadActual.multVelocidad,
+                    dificultadActual.multDanio,
+                    dificultadActual.multCadencia,
+                    dificultadActual.multPuntos
+            );
             listaEnemigos.add(boss);
             jefeGenerado = true;
-            listaTextosFlotantes.add(new FloatingText(ANCHO / 2.0 - 150, ALTO / 2.0, 
-                    "¡ALERTA MÁXIMA: JEFE CYBER OVERLORD!", Color.RED, 120, 20));
+            listaTextosFlotantes.add(new FloatingText(ANCHO / 2.0 - 180, ALTO / 2.0, 
+                    "¡ALERTA MÁXIMA: JEFE [" + dificultadActual.etiqueta + "]!", Color.RED, 120, 20));
         } else {
-            // Oleadas 1 a 9: cantidad progresiva de enemigos
-            enemigosRestantesOleada = 6 + oleada * 3;
-            intervaloSpawn = Math.max(25, 65 - oleada * 4);
+            // Oleadas 1 a 9: cantidad e intervalo escalados según dificultad
+            enemigosRestantesOleada = Math.max(1, (int) Math.round((6 + oleada * 3) * dificultadActual.multCantidad));
+            int intervaloBase = Math.max(25, 65 - oleada * 4);
+            intervaloSpawn = Math.max(16, (int) Math.round(intervaloBase * dificultadActual.multCadencia));
             temporizadorSpawn = 20;
 
             listaTextosFlotantes.add(new FloatingText(ANCHO / 2.0 - 90, ALTO / 2.0 - 40, 
@@ -429,14 +494,21 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
                 double spawnX = 40 + random.nextDouble() * (ANCHO - 100);
                 double spawnY = -45;
 
-                // Aparición progresiva de interceptores y drones
-                boolean generarInterceptor = (oleadaActual >= 2) && (random.nextDouble() < (0.25 + oleadaActual * 0.05));
+                // Aparición progresiva de interceptores y drones (más interceptores en dificultades altas)
+                double probInterceptor = Math.min(0.80, (0.25 + oleadaActual * 0.05) * dificultadActual.multCantidad);
+                boolean generarInterceptor = (oleadaActual >= 2) && (random.nextDouble() < probInterceptor);
 
-                if (generarInterceptor) {
-                    listaEnemigos.add(new InterceptorEnemy(spawnX, spawnY));
-                } else {
-                    listaEnemigos.add(new DroneEnemy(spawnX, spawnY));
-                }
+                Enemy nuevoEnemigo = generarInterceptor
+                        ? new InterceptorEnemy(spawnX, spawnY)
+                        : new DroneEnemy(spawnX, spawnY);
+                nuevoEnemigo.aplicarDificultad(
+                        dificultadActual.multSalud,
+                        dificultadActual.multVelocidad,
+                        dificultadActual.multDanio,
+                        dificultadActual.multCadencia,
+                        dificultadActual.multPuntos
+                );
+                listaEnemigos.add(nuevoEnemigo);
             }
         }
     }
@@ -500,7 +572,8 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
         for (int i = listaEnemigos.size() - 1; i >= 0; i--) {
             Enemy enemigo = listaEnemigos.get(i);
             if (enemigo.getBounds().intersects(jugador.getBounds())) {
-                jugador.recibirDanio(30);
+                int danioChoque = Math.max(1, (int) Math.round(30 * dificultadActual.multDanio));
+                jugador.recibirDanio(danioChoque);
                 enemigo.recibirDanio(50);
                 screenShake = 12;
 
@@ -670,7 +743,7 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
 
     private void activarVictoria() {
         estadoActual = GameState.VICTORY;
-        puntuacion += 10000; // Bonus por completar el juego
+        puntuacion += (int) Math.round(10000 * dificultadActual.multPuntos); // Bonus escalado por dificultad
         guardarRecordSiCalifica();
     }
 
@@ -876,43 +949,83 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
         String txtOleada = (oleadaActual == oleadaMax) ? "OLEADA: ¡JEFE!" : ("OLEADA: " + oleadaActual + "/" + oleadaMax);
         g.drawString(txtOleada, 680, 24);
 
-        // Mensaje de pausa y ayuda rápida al pie
+        // Mensaje de pausa, ayuda rápida y dificultad activa al pie
         g.setFont(new Font("Consolas", Font.PLAIN, 10));
         g.setColor(new Color(150, 160, 180));
         g.drawString("[P] Pausar  |  [B] Super Nuke  |  [ESPACIO] Láser", 15, ALTO - 10);
+
+        g.setFont(new Font("Consolas", Font.BOLD, 11));
+        g.setColor(dificultadActual.color);
+        g.drawString("DIFICULTAD: " + dificultadActual.etiqueta, ANCHO - 165, ALTO - 10);
     }
 
     private void renderMenu(Graphics2D g) {
         g.setFont(new Font("Consolas", Font.BOLD, 38));
         g.setColor(new Color(0, 240, 255));
         String titulo = "CYBERSPACE 2D";
-        g.drawString(titulo, ANCHO / 2 - 150, ALTO / 2 - 110);
+        g.drawString(titulo, ANCHO / 2 - 150, ALTO / 2 - 150);
 
         g.setFont(new Font("Consolas", Font.BOLD, 18));
         g.setColor(new Color(255, 60, 140));
-        g.drawString("--- ROGUE ENGINE ---", ANCHO / 2 - 105, ALTO / 2 - 75);
+        g.drawString("--- ROGUE ENGINE ---", ANCHO / 2 - 105, ALTO / 2 - 118);
 
         g.setFont(new Font("Consolas", Font.PLAIN, 15));
         g.setColor(Color.WHITE);
-        g.drawString("Pulsa [ENTER] o Haz Clic para Iniciar", ANCHO / 2 - 160, ALTO / 2 - 10);
-        g.drawString("Pulsa [H] para Ver Tabla de Récords", ANCHO / 2 - 155, ALTO / 2 + 25);
+        g.drawString("Pulsa [ENTER] o Haz Clic para Iniciar", ANCHO / 2 - 160, ALTO / 2 - 68);
+        g.drawString("Pulsa [H] para Ver Tabla de Récords", ANCHO / 2 - 155, ALTO / 2 - 42);
+
+        // Selector de Dificultad (Teclas 1/2/3, Flechas Izq/Der o Clic directo)
+        g.setFont(new Font("Consolas", Font.BOLD, 12));
+        g.setColor(new Color(170, 210, 255));
+        g.drawString("SELECCIONAR DIFICULTAD ([1] [2] [3] o [←/→]):", ANCHO / 2 - 175, ALTO / 2 - 2);
+
+        Difficulty[] niveles = Difficulty.values();
+        int baseX = ANCHO / 2 - 190;
+        int btnY = ALTO / 2 + 12;
+        int btnW = 120;
+        int btnH = 32;
+
+        for (int i = 0; i < niveles.length; i++) {
+            Difficulty d = niveles[i];
+            int bx = baseX + i * 130;
+            boolean seleccionada = (d == dificultadActual);
+
+            g.setColor(seleccionada ? new Color(d.color.getRed(), d.color.getGreen(), d.color.getBlue(), 60)
+                                    : new Color(20, 28, 45, 200));
+            g.fillRoundRect(bx, btnY, btnW, btnH, 8, 8);
+
+            g.setColor(seleccionada ? d.color : new Color(70, 90, 120));
+            g.drawRoundRect(bx, btnY, btnW, btnH, 8, 8);
+
+            g.setFont(new Font("Consolas", seleccionada ? Font.BOLD : Font.PLAIN, 12));
+            g.setColor(seleccionada ? d.color : Color.LIGHT_GRAY);
+            g.drawString("[" + (i + 1) + "] " + d.etiqueta, bx + 12, btnY + 21);
+        }
+
+        // Resumen técnico de la dificultad elegida
+        g.setFont(new Font("Consolas", Font.PLAIN, 11));
+        g.setColor(dificultadActual.color);
+        String resumenDif = String.format("Enemigos y Jefe: HP x%.2f  |  Vel x%.2f  |  Daño x%.2f  |  Puntos x%.2f",
+                dificultadActual.multSalud, dificultadActual.multVelocidad,
+                dificultadActual.multDanio, dificultadActual.multPuntos);
+        g.drawString(resumenDif, ANCHO / 2 - 245, ALTO / 2 + 64);
 
         // Panel de Controles
         g.setColor(new Color(20, 28, 45, 210));
-        g.fillRoundRect(ANCHO / 2 - 190, ALTO / 2 + 65, 380, 130, 10, 10);
+        g.fillRoundRect(ANCHO / 2 - 190, ALTO / 2 + 82, 380, 130, 10, 10);
         g.setColor(new Color(0, 180, 255));
-        g.drawRoundRect(ANCHO / 2 - 190, ALTO / 2 + 65, 380, 130, 10, 10);
+        g.drawRoundRect(ANCHO / 2 - 190, ALTO / 2 + 82, 380, 130, 10, 10);
 
         g.setFont(new Font("Consolas", Font.BOLD, 13));
         g.setColor(Color.CYAN);
-        g.drawString("CONTROLES DE PILOTAJE:", ANCHO / 2 - 170, ALTO / 2 + 88);
+        g.drawString("CONTROLES DE PILOTAJE:", ANCHO / 2 - 170, ALTO / 2 + 105);
 
         g.setFont(new Font("Consolas", Font.PLAIN, 12));
         g.setColor(Color.LIGHT_GRAY);
-        g.drawString("• [W, A, S, D] o Flechas : Maniobras de vuelo", ANCHO / 2 - 170, ALTO / 2 + 110);
-        g.drawString("• [ESPACIO] o Clic Ratón : Cañón láser", ANCHO / 2 - 170, ALTO / 2 + 130);
-        g.drawString("• [B]                    : Super Bomba Nuke de área", ANCHO / 2 - 170, ALTO / 2 + 150);
-        g.drawString("• [P]                    : Pausar combate", ANCHO / 2 - 170, ALTO / 2 + 170);
+        g.drawString("• [W, A, S, D] o Flechas : Maniobras de vuelo", ANCHO / 2 - 170, ALTO / 2 + 127);
+        g.drawString("• [ESPACIO] o Clic Ratón : Cañón láser", ANCHO / 2 - 170, ALTO / 2 + 147);
+        g.drawString("• [B]                    : Super Bomba Nuke de área", ANCHO / 2 - 170, ALTO / 2 + 167);
+        g.drawString("• [P]                    : Pausar combate", ANCHO / 2 - 170, ALTO / 2 + 187);
     }
 
     private void renderPausa(Graphics2D g) {

@@ -95,8 +95,8 @@ Es un juego arcade de disparos espaciales en 2D con perspectiva cenital. El juga
 #### C. Descripción de la interfaz del sistema
 
 **Pantallas y menús:**
-- **`MENU`:** Fondo estelar en movimiento, título `CYBERSPACE 2D` / `--- ROGUE ENGINE ---`, instrucciones de inicio/récords y recuadro inferior con los controles principales.
-- **`PLAYING` (HUD):** Barra superior translúcida de `42 px` de alto con: barra de salud (`HP: X/100`, verde > 50, naranja > 25, rojo ≤ 25), contador `ESCUDO: Xs` si está activo, `[B] NUKES: N`, `PUNTOS: X`, `COMBO xN` (si es > 1) y `OLEADA: X/10` (o `OLEADA: ¡JEFE!`). En la oleada 10, `BossEnemy` dibuja además su barra de salud en `y = 48` indicando fase (`1/3`, `2/3`, `3/3`) y HP exactos. En el borde inferior aparece la ayuda rápida `[P] Pausar | [B] Super Nuke | [ESPACIO] Láser`.
+- **`MENU`:** Fondo estelar en movimiento, título `CYBERSPACE 2D` / `--- ROGUE ENGINE ---`, instrucciones de inicio/récords, **selector interactivo de dificultad (`[1] NORMAL`, `[2] DIFÍCIL`, `[3] PESADILLA`)** con resumen de multiplicadores y recuadro inferior con los controles principales.
+- **`PLAYING` (HUD):** Barra superior translúcida de `42 px` de alto con: barra de salud (`HP: X/100`, verde > 50, naranja > 25, rojo ≤ 25), contador `ESCUDO: Xs` si está activo, `[B] NUKES: N`, `PUNTOS: X`, `COMBO xN` (si es > 1) y `OLEADA: X/10` (o `OLEADA: ¡JEFE!`). En la oleada 10, `BossEnemy` dibuja además su barra de salud en `y = 48` indicando fase (`1/3`, `2/3`, `3/3`) y HP exactos. En el borde inferior aparece la ayuda rápida `[P] Pausar | [B] Super Nuke | [ESPACIO] Láser` y el indicador `DIFICULTAD: NORMAL / DIFÍCIL / PESADILLA`.
 - **`PAUSED`:** Velo oscuro semitransparente (`alpha=180`) sobre el último fotograma congelado con opciones `[P]` y `[ESC]`.
 - **`GAME_OVER` / `VICTORY`:** Superposición translúcida (rojiza en derrota, verdosa en victoria) con oleada alcanzada / mensaje de victoria, puntuación final y atajos de teclado.
 - **`HIGH_SCORES`:** Panel central con las 5 primeras marcas ordenadas por puntuación, destacando oro, plata y bronce en los tres primeros puestos.
@@ -110,8 +110,9 @@ Es un juego arcade de disparos espaciales en 2D con perspectiva cenital. El juga
 | `ESPACIO` o `Clic Izquierdo` | `PLAYING` | Disparo continuo respetando `cooldownDisparo` (10 ticks) |
 | `B` | `PLAYING` | Activa `solicitarNuke = true` para detonar una Super Bomba Nuke |
 | `P` | `PLAYING` ↔ `PAUSED` | Pausa o reanuda la partida |
-| `ENTER` | `MENU`, `GAME_OVER`, `VICTORY` | Inicia una nueva partida (`iniciarNuevaPartida()`) |
-| `Clic Izquierdo` | `MENU`, `GAME_OVER`, `VICTORY` | Inicia una nueva partida |
+| `ENTER` | `MENU`, `GAME_OVER`, `VICTORY` | Inicia una nueva partida (`iniciarNuevaPartida()`) con la dificultad elegida |
+| `1`, `2`, `3` o `←/→` (`A`/`D`) | `MENU` | Selecciona la dificultad (`NORMAL`, `DIFÍCIL` o `PESADILLA`) antes de empezar |
+| `Clic Izquierdo` | `MENU`, `GAME_OVER`, `VICTORY` | En `MENU`, permite pulsar los 3 botones de dificultad o iniciar nueva partida haciendo clic fuera de ellos |
 | `H` | `MENU`, `GAME_OVER`, `VICTORY` | Abre la pantalla `HIGH_SCORES` |
 | `ESC` | `PAUSED`, `GAME_OVER`, `VICTORY`, `HIGH_SCORES` | Vuelve a `MENU` |
 | `M` | `GAME_OVER`, `VICTORY` | Atajo adicional para volver a `MENU` |
@@ -134,7 +135,7 @@ El sistema se divide en 5 módulos funcionales reales:
 ##### 1. Narrativa de procesamiento
 - **Bucle de juego:** `run()` mide el tiempo transcurrido en nanosegundos respecto a `1_000_000_000.0 / 60`. Por cada tick acumulado llama a `update()`, y después dibuja el estado actual en `render()`.
 - **Movimiento y disparo del jugador:** `Player.update()` actualiza contadores de *power-ups*, invulnerabilidad y *cooldown*, y aplica desplazamiento limitado a `x ∈ [12, 750]` y `y ∈ [45, 547]` (teniendo en cuenta `ancho = 38`, `alto = 38` y el HUD superior). Al disparar, si `disparoTriple` está activo crea 3 balas (`velX = 0, -2.5, +2.5`); si no, 1 bala frontal (`velY = -8.5`).
-- **Oleadas y spawner:** En las oleadas 1 a 9 se generan `6 + oleada * 3` enemigos con intervalo `Math.max(25, 65 - oleada * 4)` ticks. Desde la oleada 2, cada enemigo tiene una probabilidad `0.25 + oleada * 0.05` de ser `InterceptorEnemy`; en caso contrario es `DroneEnemy`. Al vaciarse la oleada hay una pausa de 90 ticks (1.5 s) antes de pasar a la siguiente. En la oleada 10 se instancia `BossEnemy` con 1000 HP.
+- **Oleadas, dificultad y spawner:** Antes de iniciar, el jugador selecciona en el menú un nivel del `enum Difficulty` (`NORMAL`, `DIFICIL` o `PESADILLA`), que escala HP (`x1.00 / x1.45 / x2.00`), velocidad (`x1.00 / x1.25 / x1.50`), daño (`x1.00 / x1.30 / x1.60`), cantidad de enemigos (`x1.00 / x1.20 / x1.40`), cadencia (`x1.00 / x0.78 / x0.60`) y puntos (`x1.00 / x1.35 / x1.80`) mediante `Enemy.aplicarDificultad(...)`. En las oleadas 1 a 9 se generan `(6 + oleada * 3) * multCantidad` enemigos con intervalo escalado `Math.max(16, round(max(25, 65 - oleada * 4) * multCadencia))`. Desde la oleada 2, cada enemigo tiene probabilidad `Math.min(0.80, (0.25 + oleada * 0.05) * multCantidad)` de ser `InterceptorEnemy`; en caso contrario es `DroneEnemy`. Al vaciarse la oleada hay una pausa de 90 ticks (1.5 s) antes de pasar a la siguiente. En la oleada 10 se instancia `BossEnemy` con salud, cadencia y densidad de patrones escalados según dificultad (1,000 / 1,450 / 2,000 HP).
 - **Colisiones y destrucción:** En cada tick se evalúan 4 bloques AABB: balas jugador vs enemigos, balas enemigas vs jugador, enemigos vs jugador (embestida: -30 HP al jugador, -50 HP al enemigo) y *power-ups* vs jugador. Al morir un enemigo se incrementa `contadorCombo`, se calcula `multiplicadorCombo = Math.min(5, 1 + contadorCombo / 3)` con ventana de 150 ticks (2.5 s), se suman `puntosBase * multiplicadorCombo`, se lanzan 18 partículas (60 si es jefe) y hay un 28% de probabilidad de soltar un `PowerUp` aleatorio (100% en jefe).
 - **Super Bomba Nuke (`[B]`):** Si `jugador.usarNuke()` devuelve `true`, vacía `listaBalasEnemigas`, activa `flashPantalla = 12` y `screenShake = 22`, genera 50 partículas alrededor del jugador e inflige 400 de daño a todos los enemigos en `listaEnemigos`.
 - **Fin de partida y guardado:** Si `jugador.salud <= 0` se pasa a `GAME_OVER`; si muere `BossEnemy` se suman 10,000 puntos extra y se pasa a `VICTORY`. En ambos casos `guardarRecordSiCalifica()` lanza un hilo con `JOptionPane`, valida `0 <= puntuacion <= 9999999`, ordena y guarda el Top 5 en `highscores.dat`.
@@ -325,7 +326,7 @@ stateDiagram-v2
 | Estructura | Dónde se usa | Motivo técnico de la elección |
 |---|---|---|
 | **`Vector<T>`** (`listaEnemigos`, `listaBalasJugador`, `listaBalasEnemigas`, `listaParticulas`, `listaPowerUps`, `listaTextosFlotantes`, `listaEstrellas`, `listaRecords`) | `CyberSpace2DGame`, `GestorPersistencia` | Es una colección dinámica indexada de `java.util` cuyos métodos individuales (`add`, `get`, `remove`, `size`) están sincronizados. Combinada con bucles `for` indexados en `renderJuego()` y recorridos inversos en `update()`, permitió evitar `ConcurrentModificationException` sin añadir bloques `synchronized` manuales en cada recorrido. Además, `Vector` implementa `Serializable`, por lo que `listaRecords` se escribe directamente en `highscores.dat`. |
-| **`enum GameState`** | `CyberSpace2DGame` | Representa los 6 estados posibles (`MENU`, `PLAYING`, `PAUSED`, `GAME_OVER`, `VICTORY`, `HIGH_SCORES`) de forma segura en compilación, evitando constantes enteras mágicas y facilitando `switch (estadoActual)`. |
+| **`enum GameState` y `enum Difficulty`** | `CyberSpace2DGame` | `GameState` modela los 6 estados del juego y `Difficulty` encapsula los 3 niveles (`NORMAL`, `DIFICIL`, `PESADILLA`) con sus multiplicadores y color asociado de forma segura en compilación. |
 | **Arrays primitivos `int[]`** (`puntosX`, `puntosY`, `cascoX`, `cascoY`, etc.) | `Player`, `DroneEnemy`, `InterceptorEnemy`, `BossEnemy` | Requeridos directamente por `Graphics2D.fillPolygon` / `drawPolygon` para trazar las siluetas vectoriales de las naves. |
 | **Clase interna estática `Star`** | `CyberSpace2DGame` | Agrupa los 5 campos primitivos de cada estrella (`x, y, velocidad, brillo, tam`) sin crear un archivo `.java` extra para una estructura usada solo en el fondo. |
 | **Constantes `int` (`TIPO_SALUD`..`TIPO_VELOCIDAD`)** | `PowerUp` | Permiten elegir un tipo aleatorio directamente con `random.nextInt(5)` y ramificar con `switch (tipo)`. |
@@ -449,6 +450,8 @@ classDiagram
         +mover(Player)* void
         +dibujar(Graphics2D)* void
         +disparar(Vector~Bullet~, Player) void
+        +aplicarDificultad(...) void
+        #onDificultadAplicada() void
         +recibirDanio(int) void
         +estaMuerto() boolean
         +estaFueraDePantalla(int, int) boolean
