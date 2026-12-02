@@ -5,7 +5,7 @@ echo "  Compilador CyberSpace 2D: Rogue Engine (macOS)"
 echo "==================================================="
 echo ""
 
-if ! command -v javac &> /dev/null; then
+if ! javac -version &> /dev/null; then
     echo "[ERROR] No se encontró el compilador 'javac'."
     echo "Por favor instala JDK desde https://adoptium.net o ejecuta: brew install openjdk"
     exit 1

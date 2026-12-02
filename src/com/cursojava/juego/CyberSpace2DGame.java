@@ -2,6 +2,7 @@ package com.cursojava.juego;
 
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import java.awt.Canvas;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -13,7 +14,6 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.Collections;
 import java.util.Random;
 import java.util.Vector;
 
@@ -61,7 +61,7 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
             this.color = color;
         }
     }
-    private Difficulty dificultadActual = Difficulty.NORMAL;
+    private volatile Difficulty dificultadActual = Difficulty.NORMAL;
 
     // VARIABLES DE CONTROL DE PARTIDA
     private int puntuacion = 0;
@@ -163,12 +163,14 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
                         if (key == KeyEvent.VK_B) solicitarNuke = true;
                     }
                     if (key == KeyEvent.VK_P) {
+                        limpiarControlesEntrada();
                         estadoActual = GameState.PAUSED;
                     }
                 } else if (estadoActual == GameState.PAUSED) {
                     if (key == KeyEvent.VK_P) {
                         estadoActual = GameState.PLAYING;
                     } else if (key == KeyEvent.VK_ESCAPE) {
+                        limpiarControlesEntrada();
                         estadoActual = GameState.MENU;
                     }
                 } else if (estadoActual == GameState.GAME_OVER || estadoActual == GameState.VICTORY) {
@@ -189,13 +191,13 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
             @Override
             public void keyReleased(KeyEvent e) {
                 int key = e.getKeyCode();
-                if (estadoActual == GameState.PLAYING && jugador != null) {
+                if (jugador != null) {
                     if (key == KeyEvent.VK_W || key == KeyEvent.VK_UP) jugador.moviendoArriba = false;
                     if (key == KeyEvent.VK_S || key == KeyEvent.VK_DOWN) jugador.moviendoAbajo = false;
                     if (key == KeyEvent.VK_A || key == KeyEvent.VK_LEFT) jugador.moviendoIzquierda = false;
                     if (key == KeyEvent.VK_D || key == KeyEvent.VK_RIGHT) jugador.moviendoDerecha = false;
-                    if (key == KeyEvent.VK_SPACE) disparandoEspacio = false;
                 }
+                if (key == KeyEvent.VK_SPACE) disparandoEspacio = false;
             }
         });
 
@@ -203,6 +205,7 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
+                requestFocusInWindow();
                 if (estadoActual == GameState.MENU) {
                     int mx = e.getX();
                     int my = e.getY();
@@ -232,11 +235,18 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
 
             @Override
             public void mouseReleased(MouseEvent e) {
-                if (estadoActual == GameState.PLAYING) {
-                    disparandoEspacio = false;
-                }
+                disparandoEspacio = false;
             }
         });
+    }
+
+    /** Reinicia banderas de teclado y disparo al pausar o finalizar partida para evitar entradas atascadas. */
+    private void limpiarControlesEntrada() {
+        disparandoEspacio = false;
+        solicitarNuke = false;
+        if (jugador != null) {
+            jugador.detenerMovimiento();
+        }
     }
 
     private void inicializarEstrellas() {
@@ -302,6 +312,8 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
                 long tiempoActual = System.nanoTime();
                 delta += (tiempoActual - tiempoAnterior) / ns;
                 tiempoAnterior = tiempoActual;
+                // Evita saltos bruscos de simulación si el sistema operativo pausa el proceso temporalmente
+                if (delta > 5.0) delta = 5.0;
 
                 while (delta >= 1) {
                     update();
@@ -735,6 +747,7 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
     }
 
     private void activarGameOver() {
+        limpiarControlesEntrada();
         estadoActual = GameState.GAME_OVER;
         generarExplosion(jugador.x + jugador.ancho / 2.0, jugador.y + jugador.alto / 2.0, Color.RED, 35);
         screenShake = 15;
@@ -742,6 +755,7 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
     }
 
     private void activarVictoria() {
+        limpiarControlesEntrada();
         estadoActual = GameState.VICTORY;
         puntuacion += (int) Math.round(10000 * dificultadActual.multPuntos); // Bonus escalado por dificultad
         guardarRecordSiCalifica();
@@ -749,18 +763,19 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
 
     /**
      * Solicita el nombre del piloto y delega la validación/guardado en {@link GestorPersistencia}.
-     * Se ejecuta en un hilo auxiliar para que el diálogo modal {@link JOptionPane} no bloquee
-     * el renderizado del bucle principal en {@code GameLoopThread}.
+     * Se ejecuta en el EDT mediante {@link SwingUtilities#invokeLater} para respetar las reglas
+     * de hilos de Swing sin bloquear {@code GameLoopThread}.
      */
     private void guardarRecordSiCalifica() {
         if (recordYaGuardado) return;
         recordYaGuardado = true;
+        final int puntuacionFinal = puntuacion;
 
-        new Thread(() -> {
+        SwingUtilities.invokeLater(() -> {
             try {
                 // Solicitar nombre del piloto para la persistencia
-                String nombre = JOptionPane.showInputDialog(null, 
-                        "¡Partida finalizada! Puntuación obtenida: " + puntuacion + " pts.\nIntroduce tu nombre de Piloto para el Top 5:", 
+                String nombre = JOptionPane.showInputDialog(this, 
+                        "¡Partida finalizada! Puntuación obtenida: " + puntuacionFinal + " pts.\nIntroduce tu nombre de Piloto para el Top 5:", 
                         "CyberSpace2D - Registro de Récord", 
                         JOptionPane.QUESTION_MESSAGE);
 
@@ -768,14 +783,17 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
                     nombre = "Piloto_" + (100 + random.nextInt(900));
                 }
 
-                // Uso de excepciones propias verificadas exigidas por la rúbrica
-                GestorPersistencia.registrarPuntuacion(listaRecords, nombre, puntuacion);
+                // Uso de excepciones propias verificadas y sincronización con el hilo de renderizado
+                synchronized (listaRecords) {
+                    GestorPersistencia.registrarPuntuacion(listaRecords, nombre, puntuacionFinal);
+                }
             } catch (PuntuacionInvalidaException e) {
                 System.err.println("Error de límite de puntuación: " + e.getMessage());
             } catch (PersistenciaException e) {
                 System.err.println("Error crítico de persistencia en disco: " + e.getMessage());
             }
-        }).start();
+            requestFocusInWindow();
+        });
     }
 
     /**
@@ -1101,26 +1119,27 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
         int filaY = 200;
         int index = 1;
 
-        if (listaRecords == null || listaRecords.isEmpty()) {
-            g.setColor(Color.GRAY);
-            g.drawString("No hay registros en 'highscores.dat'", 240, 250);
-        } else {
-            Collections.sort(listaRecords);
-            for (int i = 0; i < listaRecords.size(); i++) {
-                if (index > 5) break;
-                HighScoreRecord rec = listaRecords.get(i);
+        synchronized (listaRecords) {
+            if (listaRecords.isEmpty()) {
+                g.setColor(Color.GRAY);
+                g.drawString("No hay registros en 'highscores.dat'", 240, 250);
+            } else {
+                for (int i = 0; i < listaRecords.size(); i++) {
+                    if (index > 5) break;
+                    HighScoreRecord rec = listaRecords.get(i);
 
-                Color colFila = (index == 1) ? Color.YELLOW :
-                                (index == 2) ? new Color(200, 200, 255) :
-                                (index == 3) ? new Color(205, 127, 50) : Color.WHITE;
-                g.setColor(colFila);
+                    Color colFila = (index == 1) ? Color.YELLOW :
+                                    (index == 2) ? new Color(200, 200, 255) :
+                                    (index == 3) ? new Color(205, 127, 50) : Color.WHITE;
+                    g.setColor(colFila);
 
-                String linea = String.format("#%-4d %-16s %8d pts   %s", 
-                        index, rec.getNombre(), rec.getPuntuacion(), rec.getFecha());
-                g.drawString(linea, 150, filaY);
+                    String linea = String.format("#%-4d %-16s %8d pts   %s", 
+                            index, rec.getNombre(), rec.getPuntuacion(), rec.getFecha());
+                    g.drawString(linea, 150, filaY);
 
-                filaY += 45;
-                index++;
+                    filaY += 45;
+                    index++;
+                }
             }
         }
 
@@ -1138,6 +1157,7 @@ public class CyberSpace2DGame extends Canvas implements Runnable {
         ventana.setResizable(false);
         ventana.setLocationRelativeTo(null);
         ventana.setVisible(true);
+        motorJuego.requestFocusInWindow();
 
         motorJuego.start();
     }

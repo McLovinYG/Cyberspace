@@ -17,8 +17,8 @@ public class Player {
     public double velocidadBase = 5.0;
     public double velocidad = 5.0;
 
-    // Controles de movimiento
-    public boolean moviendoArriba, moviendoAbajo, moviendoIzquierda, moviendoDerecha;
+    // Controles de movimiento (volatile para visibilidad inmediata entre EDT y GameLoopThread)
+    public volatile boolean moviendoArriba, moviendoAbajo, moviendoIzquierda, moviendoDerecha;
 
     // Atributos de combate y Power-Ups
     public boolean escudoActivo = false;
@@ -85,11 +85,30 @@ public class Player {
         if (tiempoParaDisparar > 0) tiempoParaDisparar--;
         if (tiempoInvulnerable > 0) tiempoInvulnerable--;
 
-        // Movimiento con límites de pantalla AABB
-        if (moviendoArriba && y > 45) y -= velocidad;
-        if (moviendoAbajo && y < limiteAlto - alto - 15) y += velocidad;
-        if (moviendoIzquierda && x > 12) x -= velocidad;
-        if (moviendoDerecha && x < limiteAncho - ancho - 12) x += velocidad;
+        // Movimiento normalizado en diagonal y acotado estrictamente dentro del área jugable
+        double dx = 0;
+        double dy = 0;
+        if (moviendoArriba) dy -= 1;
+        if (moviendoAbajo) dy += 1;
+        if (moviendoIzquierda) dx -= 1;
+        if (moviendoDerecha) dx += 1;
+
+        if (dx != 0 || dy != 0) {
+            double norma = Math.hypot(dx, dy);
+            x += (dx / norma) * velocidad;
+            y += (dy / norma) * velocidad;
+        }
+
+        x = Math.max(12, Math.min(limiteAncho - ancho - 12, x));
+        y = Math.max(45, Math.min(limiteAlto - alto - 15, y));
+    }
+
+    /** Limpia todas las banderas de dirección para evitar teclas atascadas al pausar o cambiar de pantalla. */
+    public void detenerMovimiento() {
+        moviendoArriba = false;
+        moviendoAbajo = false;
+        moviendoIzquierda = false;
+        moviendoDerecha = false;
     }
 
     /**

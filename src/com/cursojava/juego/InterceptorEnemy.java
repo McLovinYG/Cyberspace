@@ -44,8 +44,8 @@ public class InterceptorEnemy extends Enemy {
         if (x <= 15) {
             x = 15;
             direccionX = 1.0;
-        } else if (x >= 800 - ancho - 15) {
-            x = 800 - ancho - 15;
+        } else if (x >= CyberSpace2DGame.ANCHO - ancho - 15) {
+            x = CyberSpace2DGame.ANCHO - ancho - 15;
             direccionX = -1.0;
         }
     }

@@ -59,8 +59,8 @@ public class BossEnemy extends Enemy {
             if (x <= 20) {
                 x = 20;
                 direccionX = 1.0;
-            } else if (x >= 800 - ancho - 20) {
-                x = 800 - ancho - 20;
+            } else if (x >= CyberSpace2DGame.ANCHO - ancho - 20) {
+                x = CyberSpace2DGame.ANCHO - ancho - 20;
                 direccionX = -1.0;
             }
         }

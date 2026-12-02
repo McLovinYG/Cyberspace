@@ -5,7 +5,7 @@ echo "  Lanzador CyberSpace 2D: Rogue Engine (macOS)"
 echo "==================================================="
 echo ""
 
-if ! command -v java &> /dev/null; then
+if ! java -version &> /dev/null; then
     echo "[AVISO] No se detectó Java instalado en tu macOS."
     echo ""
     echo "Para instalar Java en tu MacBook:"
